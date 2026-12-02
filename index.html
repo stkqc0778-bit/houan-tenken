@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方案定期点検</title>
+<script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 現場の点検台帳。静かで正確、数字が主役。
+   IDEA: 鋳造方案の定期検査成績表を、品番ごとに一冊の連続した台帳にしたもの。
+   PICTURE: 測定点ごとの摩耗推移グラフ（交換基準線つき）と、横に続く成績表。
+   COLOUR/TYPE: アルミ定盤の銀白 + 鋼色インク + 樹脂型の橙。NGは赤。BIZ UDPGothic。
+   LAYOUT: 上部に品番選択。一覧→品番ページ（入力・推移・成績表・方案写真）。 */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f4f2,#12171b);--card:light-dark(#ffffff,#1b2227);--ink:light-dark(#1b252d,#e6ebee);--sub:light-dark(#5d6a73,#9aa8b1);
+--line:light-dark(#dde1e3,#2c363d);--steel:light-dark(#2a3a46,#c8d4dc);--resin:light-dark(#c8642a,#ec8a4f);--resin-bg:light-dark(#fbeee5,#3a271b);
+--ng:light-dark(#c62828,#ff6b6b);--ng-bg:light-dark(#fde8e8,#3d1d1f);--ok:light-dark(#2e7d4f,#6fd19a);--warn:light-dark(#a86b00,#f2b84b);--warn-bg:light-dark(#fff4d9,#3a2f14);--head:light-dark(#2a3a46,#0c1115)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "BIZ UDPGothic","Hiragino Sans","Yu Gothic",sans-serif;overflow-x:clip}
+header{background:var(--head);color:#eef2f4;padding:12px max(4vw,14px);display:flex;gap:12px 20px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:20px;letter-spacing:.02em;cursor:pointer;white-space:nowrap}
+header h1 span{color:#f0a06e}
+header select{flex:1 1 260px;max-width:520px}
+select,input,textarea,button{font:inherit;font-size:16px;color:inherit}
+select,input[type=text],input[type=date],input[type=number],textarea{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px;min-height:44px;width:100%}
+header select{background:#ffffff14;border-color:#ffffff33;color:#fff}header select option,header select optgroup{color:#111;background:#fff}
+:focus-visible{outline:3px solid var(--resin);outline-offset:2px}
+button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:8px 16px;cursor:pointer}
+button.pri{background:var(--resin);border-color:var(--resin);color:#fff;font-weight:700}
+button.ghost{background:transparent}
+main{max-width:1240px;margin:0 auto;padding:20px max(4vw,14px) 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px clamp(14px,2.4vw,24px);margin-bottom:18px}
+h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;margin:0 0 10px;color:var(--sub)}
+.muted{color:var(--sub);font-size:14px}
+.badge{display:inline-block;font-size:13px;padding:2px 9px;border-radius:99px;white-space:nowrap;font-weight:700}
+.b-ng{background:var(--ng-bg);color:var(--ng)}.b-warn{background:var(--warn-bg);color:var(--warn)}.b-ok{background:light-dark(#e3f3ea,#17301f);color:var(--ok)}.b-none{background:var(--line);color:var(--sub)}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--sub);font-weight:700}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#list tbody tr{cursor:pointer}#list tbody tr:hover{background:var(--resin-bg)}
+.hb{font-weight:700;white-space:nowrap}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 18px;margin-top:6px}
+.summary div b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.summary div span{font-size:13px;color:var(--sub)}
+.ptitle{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.ptitle h2{font-size:clamp(26px,4vw,36px);line-height:1.05;margin:0}
+.instr{background:var(--resin-bg);border-radius:8px;padding:8px 12px;font-size:14px;margin-top:12px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.pts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pt{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.pt label{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:18px}
+.pt label small{font-weight:400;font-size:13px;color:var(--sub)}
+.pt input{margin-top:4px;text-align:right;font-variant-numeric:tabular-nums}
+.pt .d{font-size:13px;text-align:right;height:18px;color:var(--sub)}
+.pt.low{border-color:var(--ng);background:var(--ng-bg)}.pt.low .d{color:var(--ng)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:14px}
+.row>div{flex:1 1 160px}
+.row label,.fl{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-width:64px}
+.seg button[aria-pressed=true].okb{background:var(--ok);color:#fff}
+.seg button[aria-pressed=true].ngb{background:var(--ng);color:#fff}
+.seg button[aria-pressed=true].nab{background:var(--sub);color:#fff}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+#msg{font-size:14px}
+.fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button{min-height:36px;padding:4px 12px;border-radius:99px;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--steel);color:var(--card);border-color:var(--steel)}
+.scroll{overflow-x:auto}
+#hist{width:auto}
+#hist th,#hist td{border:1px solid var(--line);padding:6px 8px;font-size:14px}
+#hist thead th{text-align:center;white-space:nowrap;background:var(--bg)}
+#hist tbody th{white-space:nowrap;min-width:64px;position:sticky;left:0;background:var(--card);z-index:1;text-align:center;color:var(--ink);font-size:15px}
+#hist td{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:64px}
+#hist td.t{text-align:center}
+#hist td.low,#hist td.ng{color:var(--ng);font-weight:700}
+#hist tbody th small{display:block;font-size:11px;font-weight:400;color:var(--sub)}
+#hist td.note{white-space:normal;text-align:left;font-size:13px;min-width:90px;color:var(--sub)}
+#hist th.ver{font-size:12px;color:var(--sub);font-weight:400}
+#hist th.app{color:var(--resin)}
+#hist th.edit{cursor:pointer;text-decoration:underline dotted}
+.gal{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.gal img{height:200px;border-radius:8px;scroll-snap-align:start;cursor:zoom-in;border:1px solid var(--line);flex:none}
+#lb{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:20;padding:16px;cursor:zoom-out}
+#lb img{max-width:100%;max-height:100%;border-radius:8px}
+details summary{cursor:pointer;color:var(--sub);font-size:14px;min-height:32px}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:10px}
+.filter{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.filter input{flex:1 1 220px}
+.empty{padding:30px;text-align:center;color:var(--sub)}
+textarea{resize:vertical;line-height:1.6}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-bottom:12px}
+.tabs button{border:0;border-radius:8px 8px 0 0;background:transparent;font-weight:700;color:var(--sub);margin-bottom:-2px;border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--resin)}
+.mhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}.mhead b{font-size:20px}.mhead button{min-width:44px;padding:6px 10px;font-size:20px;line-height:1}.mhead .ghost{font-size:15px}
+#mon{width:auto;min-width:100%}#mon th,#mon td{border:1px solid var(--line);padding:5px 6px;text-align:center;font-size:13px;min-width:62px}
+#mon tbody th,#mon thead th:first-child,#mon tfoot th{position:sticky;left:0;background:var(--card);z-index:1;text-align:left;min-width:132px;color:var(--ink)}
+#mon tbody th{cursor:pointer}#mon tbody th small{display:block;font-weight:400;color:var(--sub);font-size:11px}
+#mon td.has{cursor:pointer}#mon td.has:hover{background:var(--resin-bg)}#mon .now{background:light-dark(#fff7f0,#2a211a)}
+#mon tfoot td{color:var(--sub);white-space:nowrap}
+.dot{display:block;white-space:nowrap;font-weight:700;color:var(--steel)}.dot::before{content:'●';color:var(--ok);margin-right:2px}
+.dot.appd::before{color:var(--resin)}.dot.ngd{color:var(--ng)}.dot.ngd::before{color:var(--ng)}
+.plan{display:inline-block;font-size:12px;padding:1px 7px;border:1px dashed var(--sub);border-radius:99px;color:var(--sub);white-space:nowrap}.plan.late{border:1px solid var(--ng);color:var(--ng);font-weight:700}
+.muted .dot,.muted .plan{display:inline-block;margin:0 2px}
+.pbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:12px}.pbar label{font-weight:700}.pbar select{flex:0 1 280px}
+.fig1{display:block;width:100%;max-width:900px;height:auto;border:1px solid var(--line);border-radius:8px;cursor:zoom-in;background:#fff}
+details .fig1{margin-bottom:10px}
+@media(max-width:600px){header{position:static;padding:10px 12px}header h1{font-size:18px}main{padding:12px 10px 40px}.card{padding:14px 12px;border-radius:10px;margin-bottom:12px}
+.summary{grid-template-columns:1fr 1fr}.summary div b{font-size:17px}.ptitle h2{font-size:26px}
+.pts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pt label{font-size:16px}.pt label small{font-size:11px}
+.seg button{min-width:52px;padding:8px 10px}.row>div:has(input){flex:1 1 100%!important}.actions button{flex:1 1 auto}
+.fig{min-height:240px}#hist th,#hist td{padding:5px 6px;font-size:13px}#hist td{min-width:54px}#hist tbody th{min-width:48px}
+.filter button{flex:1 1 100%}#mon tbody th,#mon thead th:first-child,#mon tfoot th{min-width:100px;max-width:120px}#mon th,#mon td{min-width:56px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--sub)}.stack td:empty{display:none}.gal img{height:150px}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <h1 id="home" title="一覧へ">方案<span>定期点検</span></h1>
+  <select id="sel" aria-label="品番を選択"><option value="">品番を選択…</option></select>
+  <span id="dbs" class="muted" style="color:#b9c6ce"></span>
+</header>
+<main id="main"><div class="empty">読み込み中…</div></main>
+<div id="lb" role="dialog" aria-label="写真拡大"><img alt=""></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CHECKS=['押湯','ガス抜き'];
+const FIXED=['押湯','ガス抜き','判定'];
+const TH_OPTS=[['','自動（板厚から推定）'],['12.56','12.56 mm（下20mm板）'],['10.16','10.16 mm（下17mm板）'],['9.04','9.04 mm（下15mm板）'],['7','7.0 mm（旧基準）']];
+let P=[],byId={},REC=[],SET={},MEMO={},db=null,cur=null,sel=null,editId=null,form={};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const ptKey=l=>{const c=l.codePointAt(0);if(c>=0x2460&&c<=0x2473)return c-0x2460;if(c>=0x3251&&c<=0x325F)return 20+c-0x3251;if(c>=0x32B1&&c<=0x32BF)return 35+c-0x32B1;return 999};
+const circ=i=>i<20?String.fromCodePoint(0x2460+i):i<35?String.fromCodePoint(0x3251+i-20):String(i+1);
+const isNum=v=>typeof v==='number'&&isFinite(v);
+const toVal=s=>{s=String(s??'').trim().replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));if(!s)return null;const n=Number(s);return isFinite(n)&&/^-?\d*\.?\d+$/.test(s)?n:s};
+const addMonths=(d,m)=>{const t=new Date(d+'T00:00:00');t.setMonth(t.getMonth()+m);return t};
+const fmt=d=>d?d.replace(/^(\d{4})-(\d\d)-(\d\d)$/,'$1/$2/$3'):'—';
+const isOK=v=>/^ok/i.test(String(v||''));const isNG=v=>/ng/i.test(String(v||''));
+
+function setting(p){return SET[p.sid]||{}}
+function verRule(v){const s=(v.instr||[]).join('');return s.includes('木型交換頻度')||!s.includes('上辺')?'new':'old'}
+const RULES=[[14.2,12.56],[12.0,10.16],[-1,9.04]];
+const autoCache={};
+function autoThr(p,l){const k=p.sid+'|'+l+'|'+REC.length;if(k in autoCache)return autoCache[k];
+  const nv=p.versions.filter(v=>verRule(v)==='new');let r=null;
+  if(!nv.length&&p.versions.length)r=7;else{let mx=-Infinity;nv.forEach(v=>v.records.forEach(x=>{const n=x.vals[l];if(isNum(n))mx=Math.max(mx,n)}));appRecs(p).forEach(x=>{const n=(x.vals||{})[l];if(isNum(n))mx=Math.max(mx,n)});
+    if(mx>-Infinity)r=RULES.find(([b])=>mx>=b)[1];else r=12.56}
+  return autoCache[k]=r}
+function thrSrc(p,l,rule){const s=setting(p),pt=(s.ptThr||{})[l];if(isNum(pt))return [pt,'個別'];if(isNum(s.threshold))return [s.threshold,'品番'];if(rule==='old')return [7,'旧基準'];const a=autoThr(p,l);return [a,'自動']}
+function thrFor(p,l,rule){return thrSrc(p,l,rule)[0]}
+function curRule(p){const v=latestVer(p);return v?verRule(v):'new'}
+function freq(p){const f=setting(p).freq;return isNum(f)?f:p.freq}
+function latestVer(p){return p.versions[p.versions.length-1]}
+function newPoints(p){const s=setting(p).points;if(Array.isArray(s)&&s.length)return s;const v=latestVer(p);return v?v.points.filter(l=>!FIXED.includes(l)):[]}
+function checksFor(p){const v=latestVer(p);const c=v?CHECKS.filter(k=>v.points.includes(k)):CHECKS;return c.length?c:CHECKS}
+function appRecs(p){return REC.filter(r=>r.pid===p.sid).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.at||0)-(b.at||0))}
+function columns(p){
+  const cols=[];
+  p.versions.forEach((v,vi)=>v.records.forEach(r=>cols.push({ver:'Excel：'+v.sheet,date:r.date,vals:r.vals,note:r.note,src:'xl',rule:verRule(v)})));
+  for(const r of appRecs(p)){const vals=Object.assign({},r.vals||{});for(const k of CHECKS)if(r[k])vals[k]=r[k];if(r.judge)vals['判定']=r.judge;cols.push({ver:'アプリ入力',date:r.date,vals,note:[r.note,r.by?'測定:'+r.by:''].filter(Boolean).join(' / '),src:'app',id:r.id,rule:curRule(p)})}
+  return cols}
+function lastDate(p){const a=appRecs(p);const ds=a.map(r=>r.date).filter(Boolean);if(p.last)ds.push(p.last);return ds.sort().pop()||null}
+function status(p){
+  const f=freq(p),l=lastDate(p);
+  if(!f)return {k:'none',t:'頻度未設定',next:null};
+  if(!l)return {k:'warn',t:'未測定',next:null};
+  const n=addMonths(l,f),days=Math.round((n-new Date(today()+'T00:00:00'))/864e5);
+  const ns=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');
+  if(days<0)return {k:'ng',t:`${-days}日超過`,next:ns};
+  if(days<=14)return {k:'warn',t:`あと${days}日`,next:ns};
+  return {k:'ok',t:`あと${days}日`,next:ns}}
+function lastJudge(p){const c=columns(p).filter(c=>c.vals['判定']);return c.length?c[c.length-1].vals['判定']:null}
+
+function fillSelect(){
+  const a=P.filter(p=>p.active),o=P.filter(p=>!p.active);
+  const opt=p=>`<option value="${esc(p.sid)}">${esc(p.hinban)}${p.label?' '+esc(p.label):''}　${esc(p.hinmei||'')}</option>`;
+  $('#sel').innerHTML='<option value="">品番を選択…</option>'+`<optgroup label="定期検査対象（2026年度計画）">${a.map(opt).join('')}</optgroup><optgroup label="その他・過去の方案">${o.map(opt).join('')}</optgroup>`;
+  $('#sel').value=cur?cur.sid:''}
+
+let listFilter='',showAll=false,mode=(()=>{try{return localStorage.getItem('hoan-mode')||'list'}catch(e){return 'list'}})(),period='all';
+const curFY=()=>{const d=new Date();return d.getMonth()>=3?d.getFullYear():d.getFullYear()-1};
+let fy=curFY();
+const fyOf=s=>{const y=+s.slice(0,4),m=+s.slice(5,7);return m>=4?y:y-1};
+const ym=t=>t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0');
+const validD=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s);
+function fyMonths(y){return Array.from({length:12},(_,i)=>ym(new Date(y,3+i,1)))}
+function monthInfo(p){
+  const acts=columns(p).filter(c=>validD(c.date)),f=freq(p),plan=new Map(),act=new Map();
+  for(const c of acts){const k=c.date.slice(0,7);if(!act.has(k))act.set(k,[]);act.get(k).push(c)}
+  if(f){const ds=[...new Set(acts.map(c=>c.date))].sort();ds.forEach((d,i)=>{const n=ds[i+1];if(!n)return;const pm=ym(addMonths(d,f));if(n.slice(0,7)>pm&&!plan.has(pm))plan.set(pm,'past')});
+    const l=lastDate(p);if(l){const s=status(p);let t=addMonths(l,f),i=0;plan.set(ym(t),s.k==='ng'?'over':'next');while(i++<24){t=addMonths(l,f*(i+1));if(!plan.has(ym(t)))plan.set(ym(t),'future')}}}
+  return {plan,act}}
+function renderMonthly(rows){
+  const ms=fyMonths(fy),nowM=ym(new Date()),tot=ms.map(()=>({p:0,a:0}));
+  const body=rows.map(p=>{const {plan,act}=monthInfo(p);return `<tr><th class="hb" data-id="${esc(p.sid)}" tabindex="0">${esc(p.hinban)}<small>${esc(p.hinmei||'')}${freq(p)?'・'+esc(freq(p))+'ヶ月':''}</small></th>${ms.map((m,i)=>{const a=act.get(m),pl=plan.get(m);
+    if(pl&&(pl!=='past'||!a))tot[i].p++;if(a)tot[i].a++;
+    let inner='',cl='';
+    if(a){inner=a.map(c=>{const ng=isNG(c.vals['判定']);return `<span class="dot${ng?' ngd':''}${c.src==='app'?' appd':''}">${+c.date.slice(8)}日${ng?' NG':''}</span>`}).join('');cl='has'}
+    else if(pl){const late=pl==='over'||(pl==='past'&&m<nowM);inner=`<span class="plan${late?' late':''}">${pl==='over'?'超過':late?'未':'予定'}</span>`}
+    return `<td class="${cl}${m===nowM?' now':''}" ${a?`data-id="${esc(p.sid)}" data-m="${m}" tabindex="0"`:''}>${inner}</td>`}).join('')}</tr>`}).join('');
+  return `<div class="mhead"><button id="fyp" aria-label="前年度">‹</button><b>${fy}年度</b><span class="muted">${fy}年4月〜${fy+1}年3月</span><button id="fyn" aria-label="次年度">›</button>${fy!==curFY()?'<button id="fyc" class="ghost">今年度</button>':''}</div>
+  <div class="scroll"><table id="mon"><thead><tr><th>品番</th>${ms.map(m=>`<th class="${m===nowM?'now':''}">${+m.slice(5)}月</th>`).join('')}</tr></thead><tbody>${body}</tbody>
+  <tfoot><tr><th>件数</th>${tot.map(t=>`<td>${t.a?'実績'+t.a:''}${t.a&&t.p?'<br>':''}${t.p?'予定'+t.p:''}</td>`).join('')}</tr></tfoot></table></div>
+  <p class="muted" style="margin:8px 0 0"><span class="dot">日</span> 実績（測定日、橙＝アプリ入力）　<span class="dot ngd">NG</span> 判定NG　<span class="plan">予定</span> 次回予定（最終測定日＋頻度）　<span class="plan late">超過・未</span> 予定月を過ぎても未測定。実績をクリックするとその月の成績表を表示します。</p>`}
+function renderList(){
+  const rows=P.filter(p=>(showAll||p.active)&&(!listFilter||(p.id+p.hinmei+p.customer).toLowerCase().includes(listFilter.toLowerCase())));
+  const st=P.filter(p=>p.active).map(status);
+  const over=st.filter(s=>s.k==='ng').length,soon=st.filter(s=>s.k==='warn').length;
+  $('#main').innerHTML=`<div class="card"><h2>${over?`期限超過 ${over}品番`:'期限超過なし'}${soon?`・2週間以内 ${soon}品番`:''}</h2>
+  <p class="muted" style="margin:0 0 12px">品番を選ぶと、過去の測定結果（Excel成績表から取込）に続けて今回の結果を入力できます。次回予定＝最終測定日＋測定頻度（計画表2026年度）。</p>
+  <div class="tabs" role="tablist"><button role="tab" data-m="list" aria-selected="${mode==='list'}">一覧</button><button role="tab" data-m="month" aria-selected="${mode==='month'}">月別（計画・実績）</button></div>
+  <div class="filter"><input type="text" id="q" placeholder="品番・品名・納入先で絞り込み" value="${esc(listFilter)}"><button id="all" aria-pressed="${showAll}">${showAll?'計画対象のみ表示':'過去の方案も表示'}</button></div>
+  ${mode==='month'?renderMonthly(rows):`<table id="list" class="stack"><thead><tr><th>品番</th><th>品名</th><th>納入先</th><th class="num">頻度</th><th>最終測定</th><th>次回予定</th><th>状態</th><th>前回判定</th></tr></thead><tbody>
+  ${rows.map(p=>{const s=status(p),j=lastJudge(p);return `<tr data-id="${esc(p.sid)}"><td class="hb">${esc(p.hinban)}${p.label?`<div class="muted">${esc(p.label)}</div>`:''}</td><td>${esc(p.hinmei)}</td><td>${esc(p.customer)}</td><td class="num">${freq(p)?esc(freq(p))+'ヶ月':'—'}</td><td>${fmt(lastDate(p))}</td><td>${fmt(s.next)}</td><td><span class="badge b-${s.k}">${esc(s.t)}</span></td><td>${j?`<span class="badge ${isNG(j)?'b-ng':'b-ok'}">${esc(j)}</span>`:''}</td></tr>`}).join('')}
+  </tbody></table>`}${rows.length?'':'<div class="empty">該当なし</div>'}</div>`;
+  document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.m;try{localStorage.setItem('hoan-mode',mode)}catch(e){}renderList()}));
+  if($('#list'))$('#list').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(tr)location.hash=tr.dataset.id});
+  if($('#mon')){const go=el=>{if(!el)return;period=el.dataset.m||'all';pendingPeriod=true;location.hash=el.dataset.id};
+    $('#mon').addEventListener('click',e=>go(e.target.closest('[data-id]')));$('#mon').addEventListener('keydown',e=>{if(e.key==='Enter')go(e.target.closest('[data-id]'))});
+    {const nw=$('#mon thead th.now');if(nw){const sc=$('#mon').parentElement;sc.scrollLeft=Math.max(0,nw.offsetLeft-sc.clientWidth/2)}}
+    $('#fyp').onclick=()=>{fy--;renderList()};$('#fyn').onclick=()=>{fy++;renderList()};if($('#fyc'))$('#fyc').onclick=()=>{fy=curFY();renderList()}}
+  $('#q').addEventListener('input',e=>{listFilter=e.target.value;const pos=e.target.selectionStart;renderList();const q=$('#q');q.focus();q.setSelectionRange(pos,pos)});
+  $('#all').addEventListener('click',()=>{showAll=!showAll;renderList()});
+}
+
+function resetForm(p,rec){
+  editId=rec?rec.id:null;
+  form={date:rec?rec.date:today(),vals:Object.assign({},rec?rec.vals:{}),judge:rec?rec.judge:null,judgeAuto:!rec,note:rec?rec.note||'':'',by:rec?rec.by||'':(()=>{try{return localStorage.getItem('hoan-by')||''}catch(e){return ''}})()};
+  for(const k of CHECKS)form[k]=rec?rec[k]||null:'OK'}
+function prevVals(p){const c=columns(p).filter(c=>c.id!==editId);const pv={};for(const col of c)for(const [k,v] of Object.entries(col.vals))if(v!=null&&v!=='')pv[k]=v;return pv}
+function autoJudge(p){let ng=false;for(const l of newPoints(p)){const v=toVal(form.vals[l]),t=thrFor(p,l,curRule(p));if(t!=null&&isNum(v)&&v<=t)ng=true}for(const k of checksFor(p))if(form[k]==='NG')ng=true;return ng?'NG':'OK'}
+
+function renderProduct(p){
+  const s=status(p),st=setting(p),v=latestVer(p),tv=[...new Set(newPoints(p).map(l=>thrFor(p,l,curRule(p))))].filter(isNum).sort((a,b)=>b-a);
+  const instr=v&&v.instr.length?v.instr.map(x=>x.replace(/\s+/g,' ')).join('　'):'';
+  $('#main').innerHTML=`
+  <div class="card">
+    <div class="ptitle"><h2>${esc(p.hinban)}</h2><span style="font-size:18px">${esc(p.hinmei)}</span><span class="muted">${esc(p.customer)}${p.label?'　ファイル：'+esc(p.id):''}</span></div>
+    <div class="summary">
+      <div><span>最終測定</span><b>${fmt(lastDate(p))}</b></div>
+      <div><span>測定頻度</span><b>${freq(p)?esc(freq(p))+'ヶ月':'—'}</b></div>
+      <div><span>次回予定</span><b>${fmt(s.next)}</b><span class="badge b-${s.k}">${esc(s.t)}</span></div>
+      <div><span>交換基準</span><b>${tv.length?tv.join(' / ')+' mm以下':'—'}</b><span class="muted">${isNum(st.threshold)?'品番で指定':'測定点ごと（成績表の行見出し参照）'}</span></div>
+    </div>
+    ${instr?`<div class="instr">${esc(instr)}</div>`:''}
+  </div>
+  <div class="card"><h3>方案図（測定点番号入り・${esc(v?v.sheet:'')}）</h3>${v&&v.fig?`<img class="fig1" src="${esc(v.fig)}" alt="方案図">`:'<span class="muted">図なし</span>'}
+    ${p.versions.filter(x=>x.fig).length>1?`<details><summary>過去の方案図</summary>${p.versions.slice(0,-1).filter(x=>x.fig).map(x=>`<p class="muted">${esc(x.sheet)}</p><img class="fig1" src="${esc(x.fig)}" alt="方案図" loading="lazy">`).join('')}</details>`:''}</div>
+  <div class="card" id="fcard"></div>
+  <div class="card pbar"><label for="per">表示期間</label><select id="per"></select><span class="muted" id="pern"></span></div>
+  <div class="card"><h3>推移（測定点を選ぶと強調）</h3><div class="chips" id="chips"></div><div class="fig" id="fig"><svg id="chart" role="img" aria-label="測定値の推移"></svg></div></div>
+  <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h3 style="margin:0">成績表（連続）</h3><span><button id="csv" class="ghost">CSV出力</button></span></div>
+    <p class="muted" style="margin:4px 0 10px">橙の列はアプリで入力した結果です。日付をクリックすると修正・削除できます。</p>
+    <div class="scroll" id="hwrap"><table id="hist"></table></div>
+    <p class="muted" style="margin:8px 0 0">赤字＝交換基準以下（行見出しの「≤」が基準値）。基準は新しい方案シートでは各測定点の最大値から板厚を推定（15.7mm系→12.56／12.7mm系→10.16／11.3mm系→9.04）、旧シート（上辺7㎜以下）では7.0です。変更は下の設定から。</p></div>
+  <div class="card"><h3>メモ</h3><textarea id="memo" rows="5" placeholder="木型交換の予定、樹脂補修の記録、引継ぎ事項など">${esc((MEMO[p.sid]||{}).text||'')}</textarea>
+    <div class="actions"><button id="msave" class="pri">メモを保存</button><span id="mmsg" class="muted">${(MEMO[p.sid]||{}).at?'最終更新 '+esc(new Date(MEMO[p.sid].at).toLocaleString('ja-JP',{dateStyle:'short',timeStyle:'short'}))+((MEMO[p.sid]||{}).by?'（'+esc(MEMO[p.sid].by)+'）':''):''}</span></div></div>
+  <div class="card"><details><summary>この品番の設定（交換基準・測定頻度・測定点数）</summary>
+    <div class="set">
+      <div><label class="fl" for="sthr">交換基準・品番一括（この値以下を赤字・NG提案）</label><select id="sthr">${TH_OPTS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}<option value="c">その他（数値入力）</option></select><input type="number" step="0.01" id="sthrc" style="margin-top:6px;display:none" placeholder="mm"></div>
+      <div><label class="fl" for="sfreq">測定頻度（ヶ月）</label><input type="number" id="sfreq" min="1" value="${esc(freq(p)??'')}"></div>
+      <div><label class="fl" for="spts">今後の測定点数（方案変更時）</label><input type="number" id="spts" min="1" max="40" value="${newPoints(p).length}"></div>
+    </div>
+    <p class="fl" style="margin-top:14px">測定点ごとの交換基準（一括指定が「自動」のときに使用）</p>
+    <div class="pts" id="ptthr">${newPoints(p).map(l=>{const pt=(st.ptThr||{})[l];return `<div><label class="fl" for="pt${ptKey(l)}">${esc(l)}　自動＝${autoThr(p,l)??'—'}</label><select id="pt${ptKey(l)}" data-l="${esc(l)}">${TH_OPTS.map(([v,lb])=>`<option value="${v}" ${String(pt??'')===v?'selected':''}>${v?v+' mm':'自動'}</option>`).join('')}</select></div>`}).join('')}</div>
+    <div class="actions"><button id="ssave" class="pri">設定を保存</button><span id="smsg" class="muted"></span></div></details></div>`;
+  const t=st.threshold,ts=isNum(t)?String(t):'';
+  if(TH_OPTS.some(o=>o[0]===ts))$('#sthr').value=ts;else{$('#sthr').value='c';$('#sthrc').style.display='';$('#sthrc').value=ts}
+  $('#sthr').addEventListener('change',e=>{$('#sthrc').style.display=e.target.value==='c'?'':'none'});
+  $('#ssave').addEventListener('click',()=>saveSettings(p));
+  $('#csv').addEventListener('click',()=>exportCsv(p));
+  $('#msave').addEventListener('click',()=>saveMemo(p));
+  document.querySelectorAll('.fig1').forEach(im=>im.addEventListener('click',()=>{$('#lb img').src=im.src;$('#lb').style.display='flex'}));
+  const opts=periodOpts(p);if(!opts.some(o=>o[0]===period))period='all';
+  $('#per').innerHTML=opts.map(([k,l])=>`<option value="${k}">${l}</option>`).join('');$('#per').value=period;
+  $('#per').addEventListener('change',e=>{period=e.target.value;$('#per').blur();renderHist(p);renderChips(p)});
+  renderForm(p);renderHist(p);renderChips(p);
+}
+
+function renderForm(p){
+  const pts=newPoints(p),pv=prevVals(p),T=l=>thrFor(p,l,curRule(p));
+  const j=form.judgeAuto?autoJudge(p):form.judge||'OK';
+  $('#fcard').innerHTML=`<h2>${editId?'測定結果の修正':'今回の測定を入力'}</h2>
+  <div class="pts">${pts.map(l=>{const v=toVal(form.vals[l]),pvv=pv[l];const t=T(l),low=t!=null&&isNum(v)&&v<=t;const d=isNum(v)&&isNum(pvv)?(v-pvv):null;
+    return `<div class="pt${low?' low':''}"><label for="v${ptKey(l)}">${esc(l)}<small>前回 ${pvv!=null?esc(pvv):'—'}${T(l)!=null?' / 基準'+T(l):''}</small></label><input type="text" inputmode="decimal" id="v${ptKey(l)}" data-l="${esc(l)}" value="${esc(form.vals[l]??'')}" autocomplete="off"><div class="d">${low?'交換基準以下 ':''}${d!=null?(d>0?'+':'')+d.toFixed(2):''}</div></div>`}).join('')}</div>
+  <div class="row">
+    ${checksFor(p).map(k=>`<div style="flex:0 0 auto"><span class="fl">${k}</span><div class="seg" data-k="${k}">${['OK','NG','—'].map(x=>`<button type="button" class="${x==='OK'?'okb':x==='NG'?'ngb':'nab'}" aria-pressed="${(form[k]||'—')===x}" data-v="${x}">${x}</button>`).join('')}</div></div>`).join('')}
+    <div style="flex:0 0 auto"><span class="fl">判定${form.judgeAuto?'（自動）':''}</span><div class="seg" data-k="judge">${['OK','NG'].map(x=>`<button type="button" class="${x==='OK'?'okb':'ngb'}" aria-pressed="${j===x}" data-v="${x}">${x}</button>`).join('')}</div></div>
+  </div>
+  <div class="row">
+    <div style="flex:0 1 190px"><label for="fdate">測定日</label><input type="date" id="fdate" value="${esc(form.date)}"></div>
+    <div style="flex:0 1 190px"><label for="fby">測定者</label><input type="text" id="fby" value="${esc(form.by)}"></div>
+    <div style="flex:1 1 260px"><label for="fnote">備考（木型交換・樹脂補修など）</label><input type="text" id="fnote" value="${esc(form.note)}"></div>
+  </div>
+  <div class="actions"><button id="fsave" class="pri">${editId?'修正を保存':'保存'}</button>${editId?'<button id="fcancel">キャンセル</button><button id="fdel" class="ghost" style="color:var(--ng)">この記録を削除</button>':''}<span id="msg" class="muted"></span></div>`;
+  const upd=inp=>{const l=inp.dataset.l;form.vals[l]=inp.value;const v=toVal(inp.value),pvv=pv[l],t=T(l),low=t!=null&&isNum(v)&&v<=t,d=isNum(v)&&isNum(pvv)?v-pvv:null;const box=inp.closest('.pt');box.classList.toggle('low',low);box.querySelector('.d').textContent=(low?'交換基準以下 ':'')+(d!=null?(d>0?'+':'')+d.toFixed(2):'');
+    if(form.judgeAuto){const aj=autoJudge(p);$('#fcard').querySelectorAll('.seg[data-k=judge] button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===aj))}};
+  $('#fcard').querySelectorAll('.pt input').forEach(inp=>{inp.addEventListener('input',()=>upd(inp));
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const nx=inp.closest('.pt').nextElementSibling?.querySelector('input');(nx||$('#fdate')).focus()}})});
+  $('#fcard').querySelectorAll('.seg').forEach(sg=>sg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=sg.dataset.k;if(k==='judge'){form.judge=b.dataset.v;form.judgeAuto=false}else form[k]=b.dataset.v==='—'?null:b.dataset.v;keepText();renderForm(p)}));
+  const keepText=()=>{form.date=$('#fdate').value;form.by=$('#fby').value;form.note=$('#fnote').value};
+  ['#fdate','#fby','#fnote'].forEach(s=>$(s).addEventListener('input',keepText));
+  $('#fsave').addEventListener('click',()=>{keepText();$('#fcard').querySelectorAll('.pt input').forEach(i=>form.vals[i.dataset.l]=i.value);saveRecord(p)});
+  if(editId){$('#fcancel').addEventListener('click',()=>{resetForm(p);renderForm(p)});
+    $('#fdel').addEventListener('click',e=>{const b=e.target;if(b.dataset.c){delRecord(p)}else{b.dataset.c=1;b.textContent='本当に削除する（もう一度押す）'}})}
+}
+
+async function saveRecord(p){
+  const msg=$('#msg');
+  if(!db){msg.textContent='保存先に接続できません（サインイン状態を確認してください）';return}
+  if(!/^\d{4}-\d\d-\d\d$/.test(form.date)){msg.textContent='測定日を入力してください';return}
+  const vals={};for(const l of newPoints(p)){const v=toVal(form.vals[l]);if(v!=null)vals[l]=v}
+  if(!Object.keys(vals).length){msg.textContent='測定値を1つ以上入力してください';return}
+  const doc={pid:p.sid,hinban:p.hinban,date:form.date,vals,points:newPoints(p),judge:form.judgeAuto?autoJudge(p):form.judge,note:form.note.trim(),by:form.by.trim(),at:Date.now()};
+  for(const k of checksFor(p))doc[k]=form[k]||null;
+  try{localStorage.setItem('hoan-by',doc.by)}catch(e){}
+  $('#fsave').disabled=true;msg.textContent='保存中…';
+  try{if(editId)await db.collection('records').doc(editId).set(doc);else await db.collection('records').add(doc);
+    resetForm(p);msg.textContent='';flash='保存しました（'+fmt(doc.date)+'）';render()}
+  catch(e){$('#fsave').disabled=false;msg.textContent=e&&e.code==='invalid_argument'?'書き込み権限がありません（閲覧のみ）':e&&(e.code==='bad_key'||e.code==='no_key')?e.message:'保存できませんでした：'+(e&&e.message||e)}
+}
+let flash='',pendingPeriod=false;
+async function saveMemo(p){const m=$('#mmsg');if(!db){m.textContent='保存先に接続できません';return}
+  const by=(()=>{try{return localStorage.getItem('hoan-by')||''}catch(e){return ''}})();
+  const doc={text:$('#memo').value,at:Date.now(),by};$('#msave').disabled=true;m.textContent='保存中…';
+  try{await db.collection('memos').doc(p.sid).set(doc);MEMO[p.sid]=doc;m.textContent='保存しました';$('#msave').disabled=false}catch(e){$('#msave').disabled=false;m.textContent=e&&e.code==='invalid_argument'?'書き込み権限がありません':e&&e.message?e.message:'保存できませんでした'}}
+async function delRecord(p){try{await db.collection('records').doc(editId).delete();resetForm(p);flash='削除しました';render()}catch(e){$('#msg').textContent='削除できませんでした'}}
+async function saveSettings(p){
+  const sv=$('#sthr').value,th=sv==='c'?toVal($('#sthrc').value):sv===''?null:Number(sv);
+  const n=parseInt($('#spts').value,10),fr=parseInt($('#sfreq').value,10);
+  const cur=newPoints(p);let pts=null;
+  if(n&&n!==cur.length)pts=Array.from({length:n},(_,i)=>circ(i));else if(Array.isArray(setting(p).points))pts=setting(p).points;
+  const ptThr={};document.querySelectorAll('#ptthr select').forEach(s=>{if(s.value)ptThr[s.dataset.l]=Number(s.value)});
+  const doc={threshold:isNum(th)?th:null,freq:fr>0?fr:null,points:pts,ptThr};
+  if(!db){$('#smsg').textContent='保存先に接続できません';return}
+  try{await db.collection('settings').doc(p.sid).set(doc);SET[p.sid]=doc;render()}catch(e){$('#smsg').textContent=e&&e.message?e.message:'保存できませんでした'}
+}
+
+function rowLabels(p){const s=new Set();p.versions.forEach(v=>v.points.forEach(l=>{if(!FIXED.includes(l))s.add(l)}));newPoints(p).forEach(l=>s.add(l));appRecs(p).forEach(r=>Object.keys(r.vals||{}).forEach(l=>s.add(l)));return [...s].sort((a,b)=>ptKey(a)-ptKey(b))}
+function inPer(c){if(period==='all')return true;if(!validD(c.date))return false;if(period.startsWith('fy'))return fyOf(c.date)===+period.slice(2);return c.date.slice(0,7)===period}
+function viewCols(p){return columns(p).filter(inPer)}
+function periodOpts(p){const cs=columns(p).filter(c=>validD(c.date));const fys=[...new Set(cs.map(c=>fyOf(c.date)))].sort((a,b)=>b-a);const ms=[...new Set(cs.map(c=>c.date.slice(0,7)))].sort().reverse();
+  return [['all','すべて（'+cs.length+'回）'],...fys.map(y=>['fy'+y,y+'年度（'+y+'/4〜'+(y+1)+'/3）']),...ms.map(m=>[m,m.slice(0,4)+'年'+(+m.slice(5))+'月'])]}
+function renderHist(p){
+  const cols=viewCols(p),labs=rowLabels(p);if($('#pern'))$('#pern').textContent=period==='all'?'':cols.length+'回の測定';
+  if(!cols.length){$('#hist').innerHTML=`<tr><td class="empty" style="text-align:center">${period==='all'?'まだ測定記録がありません':'この期間の測定記録はありません'}</td></tr>`;return}
+  const groups=[];cols.forEach(c=>{const g=groups[groups.length-1];if(g&&g.ver===c.ver)g.n++;else groups.push({ver:c.ver,n:1})});
+  let h=`<thead><tr><th rowspan="2"></th>${groups.map(g=>`<th class="ver" colspan="${g.n}">${esc(g.ver)}</th>`).join('')}</tr><tr>${cols.map(c=>`<th class="${c.src==='app'?'app edit':''}" ${c.id?`data-id="${esc(c.id)}" tabindex="0" title="クリックで修正"`:''}>${c.date?esc(c.date.slice(2).replace(/-/g,'/')):'—'}</th>`).join('')}</tr></thead><tbody>`;
+  for(const l of [...labs,...FIXED]){const fx=FIXED.includes(l),ct=fx?null:thrFor(p,l,curRule(p));h+=`<tr><th>${esc(l)}${ct!=null?`<small>≤${ct}</small>`:''}</th>${cols.map(c=>{const v=c.vals[l];let cl=fx?'t':'';if(!fx){const t=thrFor(p,l,c.rule);if(t!=null&&isNum(v)&&v<=t)cl+=' low'}if(fx&&isNG(v))cl+=' ng';return `<td class="${cl}">${v==null?'':esc(isNum(v)?v.toFixed(2):v)}</td>`}).join('')}</tr>`}
+  h+=`<tr><th>備考</th>${cols.map(c=>`<td class="note">${esc(c.note||'')}</td>`).join('')}</tr></tbody>`;
+  $('#hist').innerHTML=h;
+  const w=$('#hwrap');w.scrollLeft=w.scrollWidth;
+  $('#hist').querySelectorAll('th[data-id]').forEach(th=>{const go=()=>{const r=REC.find(r=>r.id===th.dataset.id);if(r){resetForm(p,r);renderForm(p);$('#fcard').scrollIntoView({behavior:'smooth',block:'start'})}};th.addEventListener('click',go);th.addEventListener('keydown',e=>{if(e.key==='Enter')go()})});
+}
+
+let focusPt=null,ro=null;
+function renderChips(p){
+  const labs=rowLabels(p),cols=columns(p);
+  if(!focusPt||!labs.includes(focusPt)){let best=null,bv=Infinity;for(const l of labs){for(let i=cols.length-1;i>=0;i--){const v=cols[i].vals[l];if(isNum(v)){if(v<bv){bv=v;best=l}break}}}focusPt=best||labs[0]}
+  $('#chips').innerHTML=labs.map(l=>`<button aria-pressed="${l===focusPt}" data-l="${esc(l)}">${esc(l)}</button>`).join('');
+  $('#chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;focusPt=b.dataset.l;renderChips(p)};
+  const s=$('#chart');if(ro)ro.disconnect();ro=new ResizeObserver(()=>drawChart(p));ro.observe(s);drawChart(p);
+}
+function drawChart(p){
+  const s=$('#chart');if(!s)return;const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const cols=viewCols(p),labs=rowLabels(p),t=focusPt?thrFor(p,focusPt,curRule(p)):null,narrow=W<520;
+  const m={l:narrow?34:44,r:12,t:16,b:narrow?26:34};
+  let vs=[];cols.forEach(c=>labs.forEach(l=>{const v=c.vals[l];if(isNum(v))vs.push(v)}));if(t!=null)vs.push(t);
+  if(!vs.length){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="14">数値データなし</text>`;return}
+  let lo=Math.max(0,Math.floor(Math.min(...vs)-1)),hi=Math.ceil(Math.max(...vs)+1);
+  const n=cols.length,x=i=>m.l+(n<2?(W-m.l-m.r)/2:i*(W-m.l-m.r)/(n-1)),y=v=>m.t+(hi-v)*(H-m.t-m.b)/(hi-lo||1);
+  const css=getComputedStyle(document.documentElement),c=k=>css.getPropertyValue(k).trim();
+  let g='';const step=hi-lo>20?5:hi-lo>8?2:1;
+  for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${c('--line')}"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="${c('--sub')}">${v}</text>`;
+  let prev=null;cols.forEach((col,i)=>{if(prev!==null&&col.ver!==prev)g+=`<line x1="${(x(i)+x(i-1))/2}" x2="${(x(i)+x(i-1))/2}" y1="${m.t}" y2="${H-m.b}" stroke="${c('--sub')}" stroke-dasharray="2 4" opacity=".6"/>`;prev=col.ver});
+  const every=Math.max(1,Math.ceil(n/(narrow?4:9)));
+  cols.forEach((col,i)=>{if(((i%every===0&&n-1-i>=every*0.7)||i===n-1)&&col.date)g+=`<text x="${x(i)}" y="${H-m.b+18}" text-anchor="${i===n-1&&n>1?'end':i===0?'start':'middle'}" font-size="12" fill="${c('--sub')}">${esc(narrow?col.date.slice(2,7).replace('-','/'):col.date.slice(2).replace(/-/g,'/'))}</text>`});
+  if(t!=null)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(t)}" y2="${y(t)}" stroke="${c('--ng')}" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W-m.r}" y="${y(t)-6}" text-anchor="end" font-size="12" fill="${c('--ng')}">交換基準 ${t}</text>`;
+  const line=(l,st,w,dots)=>{let d='',out='';cols.forEach((col,i)=>{const v=col.vals[l];if(isNum(v)){d+=(d?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1);if(dots)out+=`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${thrFor(p,l,col.rule)!=null&&v<=thrFor(p,l,col.rule)?c('--ng'):st}"/>`}else if(d&&!dots){}});return `<path d="${d}" fill="none" stroke="${st}" stroke-width="${w}" stroke-linejoin="round"/>`+out};
+  labs.forEach(l=>{if(l!==focusPt)g+=line(l,c('--line'),1.2,false)});
+  if(focusPt)g+=line(focusPt,c('--resin'),2.6,true);
+  s.innerHTML=g;
+}
+
+function exportCsv(p){
+  const cols=columns(p),labs=[...rowLabels(p),...FIXED];
+  const q=v=>{v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const lines=[['品番',p.hinban,'品名',p.hinmei,'納入先',p.customer].map(q).join(','),['','区分',...cols.map(c=>c.ver)].map(q).join(','),['','測定日',...cols.map(c=>c.date)].map(q).join(',')];
+  for(const l of labs)lines.push(['',l,...cols.map(c=>c.vals[l])].map(q).join(','));
+  lines.push(['','備考',...cols.map(c=>c.note)].map(q).join(','));
+  const data='﻿'+lines.join('\r\n');
+  (async()=>{try{if(!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=`方案点検_${p.hinban}.csv`;document.body.appendChild(a);a.click();a.remove();return}const d=await window.claude?.use?.('downloads');if(!d)throw 0;await d.save({filename:`方案点検_${p.hinban}.csv`,data})}catch(e){try{await navigator.clipboard.writeText(data);$('#csv').textContent='CSVをコピーしました'}catch(_){$('#csv').textContent='出力できませんでした'}}})();
+}
+
+function render(){
+  const h=location.hash.slice(1);cur=byId[h]||null;fillSelect();
+  if(cur){if(sel!==cur.sid){sel=cur.sid;resetForm(cur);focusPt=null;if(!pendingPeriod)period='all'}pendingPeriod=false;renderProduct(cur);if(flash){$('#msg').textContent=flash;flash=''}}
+  else{sel=null;if(ro)ro.disconnect();renderList()}
+}
+$('#sel').addEventListener('change',e=>{location.hash=e.target.value});
+$('#home').addEventListener('click',()=>{history.replaceState(null,'',location.pathname+location.search);render()});
+window.addEventListener('hashchange',render);
+$('#lb').addEventListener('click',()=>$('#lb').style.display='none');
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#lb').style.display='none'});
+
+let pending=false;const rerender=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;
+  const a=document.activeElement;if(a&&a.matches('input,textarea,select')&&$('#main').contains(a))return;render()})};
+fetch('data.json').then(r=>r.json()).then(d=>{P=d.products;P.forEach(p=>byId[p.sid]=p);render();connect()}).catch(()=>{$('#main').innerHTML='<div class="empty">データを読み込めませんでした</div>'});
+function makeStore(url){
+  const subs={};let cache={records:[],settings:[],memos:[]},started=false;
+  const getKey=()=>{try{return localStorage.getItem('hoan-key')||''}catch(e){return ''}};
+  const snap=col=>({docs:(cache[col]||[]).map(d=>({id:d.id,data:()=>d})),metadata:{fromCache:false,hasPendingWrites:false}});
+  async function load(){const r=await fetch(url+'?action=all&t='+Date.now());const j=await r.json();if(!j.ok)throw new Error(j.error||'load');
+    cache={records:j.records||[],settings:j.settings||[],memos:j.memos||[]};for(const c in subs)subs[c].forEach(f=>f(snap(c)))}
+  async function post(body){let k=getKey();
+    if(!k){k=(window.prompt('入力用パスワードを入力してください（初回のみ）')||'').trim();if(!k){const e=new Error('パスワードが未入力です');e.code='no_key';throw e}try{localStorage.setItem('hoan-key',k)}catch(e){}}
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:k},body))});const j=await r.json();
+    if(!j.ok){if(j.error==='bad key'){try{localStorage.removeItem('hoan-key')}catch(e){}const e=new Error('入力用パスワードが違います。もう一度保存してください');e.code='bad_key';throw e}throw new Error(j.error||'保存エラー')}
+    await load()}
+  setInterval(()=>{if(!document.hidden)load().catch(()=>{})},60000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)load().catch(()=>{})});
+  return {collection:col=>({
+    onSnapshot(cb,err){(subs[col]=subs[col]||[]).push(cb);if(!started){started=true;setTimeout(()=>load().catch(e=>err&&err({code:'unavailable',message:String(e)})),0)}return ()=>{}},
+    add:async d=>{const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);await post({op:'set',col,id,data:d});return {id}},
+    doc:id=>({set:d=>post({op:'set',col,id,data:d}),delete:()=>post({op:'delete',col,id})})})}
+}
+async function connect(){
+  const dbs=$('#dbs');dbs.textContent='保存先に接続中…';
+  const url=(window.HOAN_CONFIG||{}).SCRIPT_URL;
+  if(url&&/^(https:\/\/|http:\/\/localhost)/.test(url))db=makeStore(url);
+  else{try{db=await window.claude?.use?.('db')}catch(e){db=null}}
+  if(!db){dbs.textContent='閲覧のみ（保存先に接続できません）';return}
+  const timer=setTimeout(()=>{dbs.textContent='保存先の応答待ち…（表示が古い可能性）'},10000);
+  db.collection('records').onSnapshot(s=>{REC=s.docs.map(d=>Object.assign({id:d.id},d.data()));if(!s.metadata.fromCache){clearTimeout(timer);dbs.textContent=''}rerender()},e=>{clearTimeout(timer);dbs.textContent='保存先エラー：'+(e&&e.code||'')});
+  db.collection('memos').onSnapshot(s=>{MEMO={};s.docs.forEach(d=>MEMO[d.id]=d.data());rerender()},()=>{});
+  db.collection('settings').onSnapshot(s=>{SET={};s.docs.forEach(d=>SET[d.id]=d.data());rerender()},()=>{});
+}
+}
+</script>
+</body>
+</html>
